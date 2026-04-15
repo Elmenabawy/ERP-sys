@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  HEAD
+  TEAM_LEADER
+  AGENT
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Department {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+  headId      String?
+  head        User?   @relation("DepartmentHead", fields: [headId], references: [id])
+  users       User[]
+  tasks       Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id             String       @id @default(cuid())
+  name           String
+  email          String       @unique
+  passwordHash   String
+  role           Role
+  departmentId   String?
+  department     Department?  @relation(fields: [departmentId], references: [id])
+  managerId      String?
+  manager        User?        @relation("UserManager", fields: [managerId], references: [id])
+  teamMembers    User[]       @relation("UserManager")
+
+  managedClients Client[]     @relation("AccountManager")
+  assignedTasks  Task[]       @relation("TaskAssignee")
+  comments       TaskComment[]
+  notifications  Notification[]
+  activityLogs   ActivityLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Client {
+  id               String @id @default(cuid())
+  name             String
+  company          String?
+  contactEmail     String?
+  contactPhone     String?
+  accountManagerId String?
+  accountManager   User?  @relation("AccountManager", fields: [accountManagerId], references: [id])
+  tasks            Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Task {
+  id                   String     @id @default(cuid())
+  title                String
+  description          String
+  clientId             String
+  client               Client     @relation(fields: [clientId], references: [id])
+  assignedDepartmentId String
+  assignedDepartment   Department @relation(fields: [assignedDepartmentId], references: [id])
+  assignedUserId       String?
+  assignedUser         User?      @relation("TaskAssignee", fields: [assignedUserId], references: [id])
+  status               TaskStatus @default(PENDING)
+  priority             Priority   @default(MEDIUM)
+  deadline             DateTime?
+
+  attachments TaskAttachment[]
+  comments    TaskComment[]
+  history     TaskHistory[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model TaskHistory {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id])
+  action    String
+  fromValue String?
+  toValue   String?
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model TaskAttachment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id])
+  fileName  String
+  fileUrl   String
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+}
